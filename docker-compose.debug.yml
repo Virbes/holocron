@@ -1,0 +1,16 @@
+# Publica servicios que el compose base deja solo en la red interna.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.debug.yml up --build -d
+# Si 5432, 8001 u 8002 ya están ocupados en el host, cambia el puerto izquierdo.
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  ms-auth:
+    ports:
+      - "8001:8000"
+
+  ms-catalog:
+    ports:
+      - "8002:8000"

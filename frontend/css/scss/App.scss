@@ -1,0 +1,160 @@
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Regular.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Bold.ttf') format('truetype');
+    font-weight: bold;
+    font-style: normal;
+
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Italic.ttf') format('truetype');
+    font-weight: normal;
+    font-style: italic;
+
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Bold Italic.ttf') format('truetype');
+    font-weight: bold;
+    font-style: italic;
+
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Light.ttf') format('truetype');
+    font-weight: 300;
+    font-style: normal;
+
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Euclid Circular B';
+    src: url('/assets/fonts/EuclidCircular/Euclid Circular B Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+
+    font-display: swap;
+}
+
+.font-primary {
+    font-family: 'Euclid Circular B', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+}
+
+// Custom Slider Styles
+.slider-container {
+    .swiper-button-prev,
+    .swiper-button-next {
+        width: 52px !important;
+        height: 52px !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+        backdrop-filter: blur(12px) !important;
+        border-radius: 50% !important;
+        color: white !important;
+        transition: all 0.3s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        margin: 0 12px !important;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.2) !important;
+            transform: scale(1.08) !important;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2) !important;
+            border-color: rgba(255, 255, 255, 0.3) !important;
+        }
+
+        &::after {
+            font-size: 16px !important;
+            font-weight: bold !important;
+        }
+    }
+
+    .swiper-pagination {
+        position: static !important;
+        width: auto !important;
+        background: rgba(255, 255, 255, 0.1) !important;
+        backdrop-filter: blur(12px) !important;
+        border-radius: 30px !important;
+        padding: 12px 20px !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        margin: 0 8px !important;
+        min-width: 120px !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+
+        .swiper-pagination-bullet {
+            width: 10px !important;
+            height: 10px !important;
+            background: rgba(255, 255, 255, 0.4) !important;
+            border-radius: 50% !important;
+            margin: 0 6px !important;
+            transition: all 0.3s ease !important;
+            opacity: 1 !important;
+            position: relative !important;
+
+            &:hover {
+                background: rgba(255, 255, 255, 0.8) !important;
+                transform: scale(1.3) !important;
+            }
+
+            &.swiper-pagination-bullet-active {
+                background: white !important;
+                transform: scale(1.4) !important;
+                box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3) !important;
+                
+                &::after {
+                    content: '' !important;
+                    position: absolute !important;
+                    top: -2px !important;
+                    left: -2px !important;
+                    right: -2px !important;
+                    bottom: -2px !important;
+                    border: 2px solid rgba(255, 255, 255, 0.3) !important;
+                    border-radius: 50% !important;
+                    animation: pulse 2s infinite !important;
+                }
+            }
+        }
+    }
+}
+
+// Subtle overlay for slider images
+.slider-overlay {
+    background: linear-gradient(
+        135deg,
+        rgba(0, 0, 0, 0.25) 0%,
+        rgba(0, 0, 0, 0.15) 50%,
+        rgba(0, 0, 0, 0.22) 100%
+    ) !important;
+}
+
+// Pulse animation for active bullet
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+    50% {
+        transform: scale(1.1);
+        opacity: 0.4;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+}

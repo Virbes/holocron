@@ -1,0 +1,150 @@
+# Producción. Archivo independiente: no lo combines con docker-compose.yml.
+# No monta código, no pasa --reload y el único puerto publicado es el del frontend.
+# Comparte el volumen holocron-pgdata y los nombres de contenedor con el entorno de desarrollo:
+# no los levantes a la vez. `make prod-up` baja el de desarrollo antes de subir este.
+
+name: holocron
+
+x-python: &python
+  restart: unless-stopped
+  networks:
+    - holocron-network
+
+x-ready: &ready
+  test:
+    - CMD
+    - python
+    - -c
+    - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 15s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: holocron-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - holocron-network
+
+  ms-auth-init:
+    <<: *python
+    image: holocron-ms-auth
+    build: ./ms-auth
+    command: ["init"]
+    restart: "no"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ms-auth:
+    <<: *python
+    image: holocron-ms-auth
+    build: ./ms-auth
+    container_name: holocron-auth
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
+      APP_NAME: ms-auth
+      JWT_SECRET: ${JWT_SECRET:-holocron-dev-jwt-secret-change-me}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ms-auth-init:
+        condition: service_completed_successfully
+    healthcheck: *ready
+
+  ms-catalog-init:
+    <<: *python
+    image: holocron-ms-catalog
+    build: ./ms-catalog
+    command: ["init"]
+    restart: "no"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ms-catalog:
+    <<: *python
+    image: holocron-ms-catalog
+    build: ./ms-catalog
+    container_name: holocron-catalog
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
+      APP_NAME: ms-catalog
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ms-catalog-init:
+        condition: service_completed_successfully
+    healthcheck: *ready
+
+  gateway:
+    <<: *python
+    image: holocron-gateway
+    build: ./gateway
+    container_name: holocron-gateway
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      APP_NAME: gateway
+      AUTH_SERVICE_URL: http://ms-auth:8000
+      CATALOG_SERVICE_URL: http://ms-catalog:8000
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    depends_on:
+      ms-auth:
+        condition: service_healthy
+      ms-catalog:
+        condition: service_healthy
+    healthcheck: *ready
+
+  frontend:
+    image: holocron-frontend:prod
+    build:
+      context: ./frontend
+      target: prod
+    container_name: holocron-frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/v1/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - holocron-network
+
+networks:
+  holocron-network:
+    name: holocron-network
+    driver: bridge
+
+volumes:
+  pgdata:
+    name: holocron-pgdata

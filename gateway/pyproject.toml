@@ -1,0 +1,33 @@
+[project]
+name = "gateway"
+version = "0.1.0"
+description = "Puerta de entrada HTTP. Unico servicio con puerto publicado."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.143.2",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.16.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.0",
+    "pytest>=9.1.1",
+    "ruff>=0.17.1",
+]

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Entorno y secretos
+.env
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Editores y sistema
+.idea/
+.vscode/
+.DS_Store
+
+# Archivos personales
+/vzt/

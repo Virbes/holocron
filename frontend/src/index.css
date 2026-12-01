@@ -1,0 +1,137 @@
+.ops {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #101411;
+  color: #e7eee9;
+  line-height: 1.45;
+}.ops button, .ops a {
+  font: inherit;
+}.ops .shell {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}.ops nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 36px;
+}.ops .brand {
+  margin-right: auto;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: #9fb8ad;
+}.ops nav a {
+  color: #c5d5cc;
+  text-decoration: none;
+}.ops nav a.active {
+  color: #f3f7f4;
+  border-bottom: 2px solid #d7a15e;
+}.ops .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+}.ops .eyebrow {
+  margin: 0 0 4px;
+  color: #8ea399;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}.ops h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 560;
+}.ops h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}.ops button {
+  border: 1px solid #3c4a42;
+  background: #1a2420;
+  color: #e7eee9;
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}.ops button:hover {
+  border-color: #d7a15e;
+}.ops .lede {
+  margin: 0 0 18px;
+  max-width: 62ch;
+  color: #c5d5cc;
+}.ops code {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.92em;
+}.ops .cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}.ops .card {
+  border: 1px solid #2a3832;
+  background: #171f1c;
+  border-radius: 14px;
+  padding: 16px 18px;
+}.ops .card[data-state="ok"] {
+  border-color: #245c49;
+}.ops .card[data-state="down"] {
+  border-color: #7a4034;
+}.ops .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}.ops .card-head span {
+  color: #d7a15e;
+  font-size: 0.85rem;
+}.ops .path, .ops .detail {
+  margin: 8px 0 0;
+}.ops .path {
+  color: #8ea399;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 0.85rem;
+}.ops .detail {
+  color: #d5e2da;
+}.ops .who {
+  color: #d7a15e;
+}.ops button.linkish {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #c5d5cc;
+}.ops .form {
+  display: grid;
+  gap: 14px;
+  max-width: 460px;
+}.ops .form label, .ops .choice {
+  display: grid;
+  gap: 6px;
+  color: #c5d5cc;
+  font-size: 0.85rem;
+}.ops .form input {
+  border: 1px solid #3c4a42;
+  background: #1a2420;
+  color: #e7eee9;
+  border-radius: 10px;
+  padding: 10px 12px;
+}.ops .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}.ops .choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}.ops .choice legend {
+  margin-bottom: 6px;
+}.ops .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: none;
+}.ops .error {
+  color: #e7a090;
+  margin: 0;
+}

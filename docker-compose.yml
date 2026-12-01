@@ -1,0 +1,215 @@
+name: holocron
+
+x-python: &python
+  environment: &python-env
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+  networks:
+    - holocron-network
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: holocron-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - holocron-network
+
+  ms-auth-init:
+    <<: *python
+    image: holocron-ms-auth
+    build: ./ms-auth
+    command: ["init"]
+    restart: "no"
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
+    volumes:
+      - ./ms-auth:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ms-auth:
+    <<: *python
+    image: holocron-ms-auth
+    build: ./ms-auth
+    container_name: holocron-auth
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - app
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
+      APP_NAME: ms-auth
+      JWT_SECRET: ${JWT_SECRET:-holocron-dev-jwt-secret-change-me}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+    volumes:
+      - ./ms-auth:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ms-auth-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  ms-catalog-init:
+    <<: *python
+    image: holocron-ms-catalog
+    build: ./ms-catalog
+    command: ["init"]
+    restart: "no"
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
+    volumes:
+      - ./ms-catalog:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ms-catalog:
+    <<: *python
+    image: holocron-ms-catalog
+    build: ./ms-catalog
+    container_name: holocron-catalog
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - app
+    environment:
+      <<: *python-env
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
+      APP_NAME: ms-catalog
+    volumes:
+      - ./ms-catalog:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ms-catalog-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  gateway:
+    <<: *python
+    image: holocron-gateway
+    build: ./gateway
+    container_name: holocron-gateway
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - app
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    environment:
+      <<: *python-env
+      APP_NAME: gateway
+      AUTH_SERVICE_URL: http://ms-auth:8000
+      CATALOG_SERVICE_URL: http://ms-catalog:8000
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - ./gateway:/app
+    depends_on:
+      ms-auth:
+        condition: service_healthy
+      ms-catalog:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  frontend:
+    image: holocron-frontend:dev
+    build:
+      context: ./frontend
+      target: dev
+    container_name: holocron-frontend
+    environment:
+      BACKEND_URL: http://gateway:8000
+      VITE_HMR_CLIENT_PORT: ${FRONTEND_PORT:-5173}
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - holocron-network
+
+networks:
+  holocron-network:
+    name: holocron-network
+    driver: bridge
+
+volumes:
+  pgdata:
+    name: holocron-pgdata
+  frontend_node_modules:
+    name: holocron-frontend-node-modules

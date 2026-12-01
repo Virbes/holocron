@@ -1,0 +1,4 @@
+/* Hide TinyMCE Status Bar */
+.tox-statusbar {
+    display: none !important;
+}
