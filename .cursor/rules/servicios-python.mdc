@@ -1,0 +1,21 @@
+---
+description: Aislamiento de gateway, ms-auth y ms-catalog, y forma de publicar sus rutas.
+globs: "{gateway,ms-auth,ms-catalog}/**/*.py"
+alwaysApply: false
+---
+
+# Servicios Python
+
+Cada servicio es un proyecto propio. No hay paquete compartido y un servicio no importa código de otro.
+
+- `ms-auth` persiste en `db_auth` y `ms-catalog` en `db_catalog`. Cada uno tiene su Alembic.
+- El navegador y `curl` entran por el gateway. Un puerto publicado directo a ms-auth o ms-catalog queda para el compose de depuración.
+- El gateway quita el prefijo del servicio. `/api/v1/auth/login` llega a ms-auth como `/api/v1/login`. Una ruta nueva de ms-auth se declara sin el segmento `auth`, y una de ms-catalog sin el segmento `catalog`.
+
+```python
+# ms-auth/app/api/v1/auth.py
+router.post("/login")
+
+# Publicado en el gateway
+# POST /api/v1/auth/login
+```

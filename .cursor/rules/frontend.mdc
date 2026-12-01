@@ -1,0 +1,20 @@
+---
+description: Router, estilos y acceso a la API en el frontend.
+globs: frontend/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Frontend
+
+La navegación es React Router. Las pantallas usan `to` en los enlaces y `useNavigate` para cambiar de ruta.
+
+- El navegador llama a `/api/v1/...`. Vite y nginx reenvían ese prefijo al gateway. Una llamada del frontend no nombra `ms-auth`, `ms-catalog` ni sus puertos internos.
+- Las vistas copiadas del proyecto Laravel conservan sus clases y layouts. Un cambio de comportamiento en esas pantallas mantiene el estilo existente.
+- Esas vistas siguen con datos fijos. Un `fetch` nuevo hacia la API entra cuando el módulo en curso pide conectar esa pantalla.
+- No vuelvas a introducir `@inertiajs/react`, Ziggy ni una función global `route()`.
+
+```tsx
+<Link to="/events">Eventos</Link>
+
+await fetch("/api/v1/auth/login", { method: "POST", body })
+```

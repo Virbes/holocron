@@ -1,0 +1,19 @@
+---
+description: Alcance del trabajo en Holocron. Un módulo a la vez y el contexto de producto como orientación.
+alwaysApply: true
+---
+
+# Forma de trabajo
+
+Antes de cambiar comportamiento de un rol, una pantalla o un flujo, lee `docs/contexto.md`. Esa nota orienta. El diseño del módulo en curso manda sobre ella.
+
+- El cambio cabe en el módulo que se está construyendo. El siguiente módulo espera su propio corte.
+- Las pantallas heredadas del proyecto Laravel siguen como maqueta con datos fijos. Conectar un formulario o una lista a `ms-auth` o `ms-catalog` ocurre cuando la tarea de ese módulo lo pide.
+- `README.md` se queda como guía de operación. El contexto de producto se actualiza en `docs/contexto.md` y, si cambia la forma de trabajar, en `AGENTS.md`.
+- Textos de interfaz y documentación en español.
+
+```text
+Tarea: conectar el login de la maqueta.
+Alcance: el formulario de /login y el corte de identidad que ya existe.
+Fuera de este corte: inscripción, pago, dashboard del organizador.
+```
