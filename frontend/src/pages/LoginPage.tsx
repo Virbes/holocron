@@ -30,7 +30,7 @@ export function LoginPage() {
     <>
       <header className="top">
         <div>
-          <p className="eyebrow">ms-auth</p>
+          <p className="eyebrow">auth</p>
           <h1>Entrar</h1>
         </div>
       </header>

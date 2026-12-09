@@ -1,23 +1,27 @@
 // @ts-nocheck
-import { type FormEventHandler } from 'react';
+import { type FormEventHandler, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Link, useNavigate } from "react-router-dom";
 import { useViewer } from "@/viewer";
 import { useFields } from "@/hooks/useFields";
+import { registerAccount } from "@/api/auth";
+import { rememberPendingEmail } from "@/auth/session";
+import { apiProblem } from "@/utils/fieldErrors";
 
 import { Button } from '@/components/ui/button';
 import { InputAuth, InvalidFeedback } from '@/components/app/ui';
 
 import { H1, H2, Span } from '@/components/app/ui/Typography';
 
-import type { SharedData } from '@/types';
-
 export default function Register() {
 
     const navigate = useNavigate();
     const { name } = useViewer();
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [formError, setFormError] = useState<string | null>(null);
 
-    const { data, setData, processing, errors, reset } = useFields({
+    const { data, setData, reset } = useFields({
         username: '',
         firstname: '',
         lastname: '',
@@ -30,9 +34,39 @@ export default function Register() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        reset('password', 'password_confirmation');
-        navigate('/verification-notice');
-    }
+        setFormError(null);
+        if (data.gender !== 'male' && data.gender !== 'female') {
+            setErrors({ gender: 'requerido' });
+            return;
+        }
+        setProcessing(true);
+        setErrors({});
+        registerAccount({
+            username: data.username.trim(),
+            firstname: data.firstname.trim(),
+            lastname: data.lastname.trim(),
+            email: data.email.trim(),
+            gender: data.gender,
+            password: data.password,
+            password_confirmation: data.password_confirmation,
+            accept_terms: data.accept_terms,
+        })
+            .then(() => {
+                const email = data.email.trim();
+                rememberPendingEmail(email);
+                reset('password', 'password_confirmation');
+                navigate('/verification-notice', { state: { email } });
+            })
+            .catch((error: unknown) => {
+                const problem = apiProblem(error);
+                if (Object.keys(problem.fields).length > 0) {
+                    setErrors(problem.fields);
+                    return;
+                }
+                setFormError(problem.message || 'No se pudo crear la cuenta.');
+            })
+            .finally(() => setProcessing(false));
+    };
 
 
     return (
@@ -49,6 +83,9 @@ export default function Register() {
                 </div>
 
                 <form className="space-y-4" onSubmit={submit}>
+                    {formError && (
+                        <p className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">{formError}</p>
+                    )}
                     <div>
                         <InputAuth placeholder="Alias o Nombre de usuario" name="username" value={data.username} onChange={(e) => setData('username', e.target.value)} error={errors.username} />
                         <InvalidFeedback error={errors.username} customMessage="El nombre de usuario ya está en uso" />
@@ -130,11 +167,11 @@ export default function Register() {
                         </div>
 
                         <div className="flex gap-4">
-                            <Button className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                            <Button type="button" className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
                                 <img src="/images/icons/facebook.png" alt="Facebook" className="w-5 h-5" />
                                 Facebook
                             </Button>
-                            <Button className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 cursor-pointer">
+                            <Button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 cursor-pointer">
                                 <img src="/images/icons/google.svg" alt="Google" className="w-5 h-5" />
                                 Google
                             </Button>

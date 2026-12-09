@@ -120,6 +120,10 @@ export default function MyProfile() {
 
     const { auth } = useViewer();
 
+    if (!auth.user) {
+        return null;
+    }
+
     const getMedalColor = (medal: string) => {
         switch (medal) {
             case 'gold': return 'text-yellow-500';

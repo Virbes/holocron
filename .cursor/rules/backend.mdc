@@ -1,0 +1,25 @@
+---
+description: Capas y fronteras del monolito modular en el backend.
+globs: backend/**/*.py
+alwaysApply: false
+---
+
+# Backend
+
+Un proceso, la base `holocron` y un Alembic. Un dominio nuevo es `app/modules/<dominio>/`, no otro servicio.
+
+- `api.py` llama a `service.py` y devuelve un schema. Sin consultas y sin reglas de negocio.
+- `service.py` es la puerta pública. Otro módulo importa el servicio y los schemas.
+- `models.py` y `repository.py` son privados. No hay JOIN hacia tablas de otro módulo.
+- `app/core` no importa `app.modules`.
+- Un error de negocio es `DomainError`. El manejador de `app/main.py` lo convierte en HTTP.
+- La configuración se lee en `app/core/config.py`. Nadie usa `os.environ` fuera de ahí.
+- El esquema cambia con una migración nueva. No se edita una revisión ya aplicada.
+
+```python
+# app/api.py
+api_router.include_router(auth_router, prefix="/auth")
+# POST /api/v1/auth/login
+```
+
+`uv run lint-imports` tiene que seguir pasando.

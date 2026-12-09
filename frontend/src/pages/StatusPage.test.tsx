@@ -20,29 +20,25 @@ function renderPage() {
 }
 
 describe("StatusPage", () => {
-  test("muestra el estado que devuelve el gateway", async () => {
+  test("muestra el estado que devuelve el backend", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockImplementation(async (url: string) => {
-        const database = url.includes("/health/ready") && !url.endsWith("/api/v1/health/ready");
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            status: "ok",
-            environment: "development",
-            ...(database ? { database: "up" } : {}),
-          }),
-          text: async () => "",
-        };
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          environment: "development",
+          database: "up",
+        }),
+        text: async () => "",
       }),
     );
 
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Gateway" })).toBeInTheDocument();
-    expect(await screen.findAllByText("ok")).toHaveLength(3);
-    expect(screen.getAllByText("development · base up")).toHaveLength(2);
-    expect(screen.getByText("development")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Backend" })).toBeInTheDocument();
+    expect(await screen.findByText("ok")).toBeInTheDocument();
+    expect(screen.getByText("development · base up")).toBeInTheDocument();
   });
 });

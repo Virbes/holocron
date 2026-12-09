@@ -16,16 +16,16 @@ describe("api client", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const body = await apiGet<{ status: string }>("/auth/health/ready");
+    const body = await apiGet<{ status: string }>("/health/ready");
 
     expect(body.status).toBe("ok");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/v1/auth/health/ready",
+      "/api/v1/health/ready",
       expect.objectContaining({ method: "GET" }),
     );
   });
 
-  test("lanza ApiError con el status del gateway", async () => {
+  test("lanza ApiError con el status del backend", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -35,10 +35,10 @@ describe("api client", () => {
       }),
     );
 
-    await expect(apiRequest("/catalog/health/ready")).rejects.toMatchObject({
+    await expect(apiRequest("/health/ready")).rejects.toMatchObject({
       name: "ApiError",
       status: 502,
     });
-    await expect(apiGet("/catalog/health/ready")).rejects.toBeInstanceOf(ApiError);
+    await expect(apiGet("/health/ready")).rejects.toBeInstanceOf(ApiError);
   });
 });

@@ -1,20 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { Ready } from "../api/health";
-import { useAuthHealth, useCatalogHealth, useGatewayHealth } from "../hooks/useHealth";
+import { useBackendHealth } from "../hooks/useHealth";
 import { errorMessage } from "../utils/errorMessage";
 
-type HealthQuery = ReturnType<typeof useGatewayHealth>;
+type HealthQuery = ReturnType<typeof useBackendHealth>;
 
 export function StatusPage() {
   const queryClient = useQueryClient();
-  const gateway = useGatewayHealth();
-  const auth = useAuthHealth();
-  const catalog = useCatalogHealth();
+  const backend = useBackendHealth();
   const services: { title: string; path: string; query: HealthQuery }[] = [
-    { title: "Gateway", path: "/api/v1/health/ready", query: gateway },
-    { title: "Auth", path: "/api/v1/auth/health/ready", query: auth },
-    { title: "Catalog", path: "/api/v1/catalog/health/ready", query: catalog },
+    { title: "Backend", path: "/api/v1/health/ready", query: backend },
   ];
 
   return (
@@ -81,7 +77,7 @@ function labelFor(query: HealthQuery): string {
 
 function detailFor(query: HealthQuery): string {
   if (query.isPending) {
-    return "Esperando al gateway.";
+    return "Esperando al backend.";
   }
   if (query.isError) {
     return errorMessage(query.error);

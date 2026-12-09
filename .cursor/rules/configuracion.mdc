@@ -1,0 +1,13 @@
+---
+description: Variables de entorno, secretos y puertos. Nada de hosts o credenciales en el código.
+alwaysApply: true
+---
+
+# Configuración
+
+- Una URL, un host, un puerto, un token o una credencial se leen de variables de entorno. El valor de ejemplo va en `.env.example`. `.env` no se commitea.
+- El código de la aplicación no nombra hosts de contenedor (`backend`, `postgres`). Eso queda en Compose, en nginx y en la config de Vite.
+- El frontend solo lee variables `VITE_` y no guarda secretos.
+- En producción los puertos publicados se atan a `127.0.0.1`.
+- Las imágenes base llevan versión fija, sin `latest`. El lockfile de cada lado se commitea.
+- Los contenedores corren con usuario no root. La imagen de producción no instala dependencias de desarrollo.

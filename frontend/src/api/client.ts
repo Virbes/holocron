@@ -18,8 +18,8 @@ type RequestOptions = {
 };
 
 /**
- * Llama al gateway por el mismo origen.
- * `path` es la ruta detrás de `/api/v1` (`/health/ready`, `/auth/health/ready`).
+ * Llama al backend por el mismo origen.
+ * `path` es la ruta detrás de `/api/v1` (`/health/ready`, `/auth/me`).
  * En desarrollo Vite reenvía `/api` a `BACKEND_URL`. En producción lo hace nginx.
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -55,4 +55,18 @@ export function apiGet<T>(path: string): Promise<T> {
 
 export function apiPost<T>(path: string, body: unknown): Promise<T> {
   return apiRequest<T>(path, { method: "POST", body });
+}
+
+export function apiForm<T>(path: string, method: string, body: FormData): Promise<T> {
+  const headers = new Headers({ Accept: "application/json" });
+  const token = getToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  return fetch(`/api/v1${path}`, { method, headers, body }).then(async (response) => {
+    if (!response.ok) {
+      throw new ApiError(response.status, await response.text());
+    }
+    return (await response.json()) as T;
+  });
 }

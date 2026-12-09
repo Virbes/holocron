@@ -1,9 +1,13 @@
 // @ts-nocheck
 import { cn } from '@/lib/utils';
 import { useState, useRef, type FormEventHandler } from 'react';
+import { useQueryClient } from "@tanstack/react-query";
 import { Head } from "@/components/Head";
 import { useViewer } from "@/viewer";
 import { useFields } from "@/hooks/useFields";
+import { updateProfile } from "@/api/auth";
+import { getToken } from "@/auth/session";
+import { apiProblem } from "@/utils/fieldErrors";
 
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -48,11 +52,15 @@ const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
 
 export default function Settings() {
     const { auth } = useViewer();
+    const queryClient = useQueryClient();
     const [showSuccess, setShowSuccess] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [processing, setProcessing] = useState(false);
     const [photoPreview, setPhotoPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const { data, setData, post, processing, errors, reset } = useFields({
+    const { data, setData, reset } = useFields({
         username: auth.user.username || '',
         firstname: auth.user.firstname || '',
         lastname: auth.user.lastname || '',
@@ -100,14 +108,55 @@ export default function Settings() {
         }
     };
 
-    const handleSubmit: FormEventHandler = (e) => {
+    const handleSubmit: FormEventHandler = async (e) => {
         e.preventDefault();
+        setShowSuccess(false);
+        setFormError(null);
+        setErrors({});
 
-        post("/profile/edit", {
-            onSuccess: () => {
-                setShowSuccess(true);
+        if (!getToken()) {
+            setFormError("Entra a tu cuenta para guardar el perfil.");
+            return;
+        }
+
+        const text = (value: unknown) => (typeof value === "string" ? value : "");
+        const body = new FormData();
+        body.set("username", text(data.username));
+        body.set("firstname", text(data.firstname));
+        body.set("lastname", text(data.lastname));
+        body.set("gender", text(data.gender));
+        body.set("phone", text(data.phone));
+        body.set("address", text(data.address));
+        body.set("city", text(data.city));
+        body.set("state", text(data.state));
+        body.set("zip", text(data.zip));
+        body.set("country", text(data.country));
+        body.set("remove_photo", data.remove_photo ? "true" : "false");
+        if (data.photo instanceof File) {
+            body.set("photo", data.photo);
+        }
+
+        setProcessing(true);
+        try {
+            const user = await updateProfile(body);
+            queryClient.setQueryData(["session"], user);
+            setData("photo", null);
+            setData("remove_photo", false);
+            setPhotoPreview(null);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
             }
-        });
+            setShowSuccess(true);
+        } catch (error) {
+            const problem = apiProblem(error);
+            setErrors(problem.fields);
+            setFormError(
+                problem.message
+                ?? (Object.keys(problem.fields).length === 0 ? "No se pudo guardar el perfil." : null),
+            );
+        } finally {
+            setProcessing(false);
+        }
     };
 
     return (
@@ -127,6 +176,12 @@ export default function Settings() {
                             Actualiza tu información personal y configuración de cuenta
                         </p>
                     </div>
+
+                    {formError && (
+                        <Alert className="mb-6 border-red-200 bg-red-50">
+                            <AlertDescription className="text-red-800">{formError}</AlertDescription>
+                        </Alert>
+                    )}
 
                     {showSuccess && (
                         <Alert className="mb-6 border-green-200 bg-green-50">
@@ -155,7 +210,7 @@ export default function Settings() {
 
                                 <div className="grid space-y-2">
                                     <p className="text-sm text-gray-600">
-                                        Formatos soportados: JPG, PNG, GIF (máximo {MAX_FILE_SIZE / 1024 / 1024}MB)
+                                        Formatos soportados: JPG, PNG, GIF, WEBP (máximo {MAX_FILE_SIZE / 1024 / 1024}MB)
                                     </p>
                                     {errors.photo && (
                                         <p className="text-sm text-red-600">{errors.photo}</p>

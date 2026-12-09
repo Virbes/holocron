@@ -1,9 +1,8 @@
 const routes = [
-  { from: "/api/v1/health/ready", to: "gateway" },
-  { from: "/api/v1/auth/register", to: "ms-auth  /api/v1/register" },
-  { from: "/api/v1/auth/login", to: "ms-auth  /api/v1/login" },
-  { from: "/api/v1/auth/me", to: "ms-auth  /api/v1/me" },
-  { from: "/api/v1/catalog/…", to: "ms-catalog  /api/v1/…" },
+  { from: "/api/v1/health/ready", to: "backend" },
+  { from: "/api/v1/auth/register", to: "backend  módulo auth" },
+  { from: "/api/v1/auth/login", to: "backend  módulo auth" },
+  { from: "/api/v1/auth/me", to: "backend  módulo auth" },
 ];
 
 export function RoutesPage() {
@@ -17,7 +16,7 @@ export function RoutesPage() {
       </header>
       <p className="lede">
         El cliente llama a <code>/api/v1</code>. Vite en desarrollo y nginx en producción reenvían ese
-        prefijo al gateway. Los microservicios no se publican en el host.
+        prefijo al backend.
       </p>
       <ul className="cards">
         {routes.map((route) => (

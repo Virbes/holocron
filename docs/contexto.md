@@ -36,4 +36,4 @@ La meta concreta de esta versión es una carrera publicada, con su información,
 
 Se avanza módulo por módulo, de forma controlada. Esta nota no abre el siguiente módulo ni fija su diseño.
 
-Hoy el repositorio tiene la base de microservicios, un corte de identidad (registro, login y usuario actual) y las vistas que ya existían en el proyecto Laravel anterior, montadas como maqueta con datos fijos. Esa maqueta muestra la dirección visual. Conectarla al backend forma parte del módulo que se esté construyendo, no de esta nota.
+Hoy el repositorio tiene un backend monolito modular y un corte de identidad (registro, login con correo verificado, restablecimiento de contraseña, usuario actual y edición del perfil del participante, incluida la foto). Las vistas que ya existían en el proyecto Laravel anterior siguen montadas como maqueta con datos fijos. Esa maqueta muestra la dirección visual. Conectarla al backend forma parte del módulo que se esté construyendo, no de esta nota.

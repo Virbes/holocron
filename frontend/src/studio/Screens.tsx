@@ -8,8 +8,10 @@ import AdminDashboard from "@/modules/admin/pages/Dashboard";
 import UserDetail from "@/modules/admin/pages/users/UserDetail";
 import Users from "@/modules/admin/pages/users/Users";
 import EmailVerification from "@/modules/auth/pages/EmailVerification";
+import ForgotPassword from "@/modules/auth/pages/ForgotPassword";
 import Login from "@/modules/auth/pages/login";
 import Register from "@/modules/auth/pages/Register";
+import ResetPassword from "@/modules/auth/pages/ResetPassword";
 import RoleSelection from "@/modules/auth/pages/RoleSelection";
 import VerificationNotice from "@/modules/auth/pages/VerificationNotice";
 import CreateEvent from "@/modules/events/pages/admin/create/CreateEvent";
@@ -54,8 +56,8 @@ const ResultView = asScreen<{ event: unknown; resultsByCategory: unknown; overal
 const LoginView = asScreen<{ canResetPassword: boolean }>(Login);
 const RegisterView = asScreen<Record<string, never>>(Register);
 const RoleView = asScreen<{ user: unknown; roles: string[] }>(RoleSelection);
-const NoticeView = asScreen<{ email: string }>(VerificationNotice);
-const VerifiedView = asScreen<{ status: string; message: string }>(EmailVerification);
+const NoticeView = asScreen<Record<string, never>>(VerificationNotice);
+const VerifiedView = asScreen<Record<string, never>>(EmailVerification);
 const DashboardView = asScreen<{ stats: unknown }>(AdminDashboard);
 const AdminEventsView = asScreen<{ events: unknown }>(AdminEvents);
 const CreateView = asScreen<Record<string, unknown>>(CreateEvent);
@@ -127,7 +129,7 @@ export function PublicResult() {
 }
 
 export function LoginScreen() {
-  return <LoginView canResetPassword={false} />;
+  return <LoginView canResetPassword />;
 }
 
 export function RoleScreen() {
@@ -140,11 +142,19 @@ export function RoleScreen() {
 }
 
 export function NoticeScreen() {
-  return <NoticeView email={mockUser.email} />;
+  return <NoticeView />;
 }
 
 export function VerifiedScreen() {
-  return <VerifiedView status="success" message="El correo quedó marcado como verificado en esta maqueta." />;
+  return <VerifiedView />;
+}
+
+export function ForgotPasswordScreen() {
+  return <ForgotPassword />;
+}
+
+export function ResetPasswordScreen() {
+  return <ResetPassword />;
 }
 
 export function AdminHome() {

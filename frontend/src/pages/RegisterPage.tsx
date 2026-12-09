@@ -41,13 +41,12 @@ export function RegisterPage() {
       <>
         <header className="top">
           <div>
-            <p className="eyebrow">ms-auth</p>
+            <p className="eyebrow">auth</p>
             <h1>Cuenta creada</h1>
           </div>
         </header>
         <p className="lede">
-          {register.data.email} quedó registrado. El correo todavía no se verifica. Entra con esa
-          cuenta.
+          {register.data.email} quedó registrado. Confirma el correo que te enviamos antes de entrar.
         </p>
         <Link to="/login">Entrar</Link>
       </>
@@ -58,7 +57,7 @@ export function RegisterPage() {
     <>
       <header className="top">
         <div>
-          <p className="eyebrow">ms-auth</p>
+          <p className="eyebrow">auth</p>
           <h1>Crear cuenta</h1>
         </div>
       </header>

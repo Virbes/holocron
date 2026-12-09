@@ -1,6 +1,8 @@
 # Holocron
 
-Cómo levantar y operar este monorepo. Cada servicio es un proyecto propio dentro del mismo repositorio: tiene su `Dockerfile`, su manifiesto de dependencias y su código. La raíz solo orquesta.
+Cómo levantar y operar este monorepo. El frontend y el backend son proyectos propios: cada uno tiene su `Dockerfile`, su manifiesto de dependencias y su código. La raíz solo orquesta.
+
+El backend es un monolito modular. Un proceso atiende toda la API. Cada dominio vive en `backend/app/modules/<dominio>/` con sus modelos, esquemas y servicio. El primer dominio es `auth`.
 
 Hay dos compose, y no se levantan a la vez (comparten nombres de contenedor y el volumen de Postgres):
 
@@ -21,18 +23,17 @@ Hay dos compose, y no se levantan a la vez (comparten nombres de contenedor y el
 
 | Pieza | Uso |
 |---|---|
-| Python 3.12 | Lenguaje de los tres servicios |
+| Python 3.12 | Lenguaje del backend |
 | FastAPI + Uvicorn | HTTP. Docs en `/api/docs`, OpenAPI en `/api/openapi.json` |
-| httpx | El gateway reenvía las peticiones |
-| SQLAlchemy 2 + Alembic + psycopg 3 | Persistencia de `ms-auth` y `ms-catalog` |
+| SQLAlchemy 2 + Alembic + psycopg 3 | Persistencia en la base `holocron` |
 | Pydantic Settings | Configuración por variables de entorno |
-| PostgreSQL 16 (imagen `postgres:16-alpine`) | Un servidor, una base lógica por servicio |
-| uv 0.13.1 | Lockfile por servicio. El `Dockerfile` copia ese binario |
+| PostgreSQL 16 (imagen `postgres:16-alpine`) | Un servidor y una base |
+| uv 0.13.1 | Lockfile del backend. El `Dockerfile` copia ese binario |
 | Ruff, mypy, pytest | Formato, tipos y tests de Python. Corren en el host |
 | Node.js 22, Vite, React, TypeScript | Frontend. TanStack Query y React Router |
-| nginx 1.27 | Sirve el frontend ya compilado y reenvía `/api` al gateway |
+| nginx 1.27 | Sirve el frontend ya compilado y reenvía `/api` al backend |
 
-Las versiones cerradas están en el `uv.lock` de cada servicio Python y en `frontend/package-lock.json`.
+Las versiones cerradas están en `backend/uv.lock` y en `frontend/package-lock.json`.
 
 ## Árbol
 
@@ -40,17 +41,15 @@ Las versiones cerradas están en el `uv.lock` de cada servicio Python y en `fron
 holocron/
 ├── docker-compose.yml          # desarrollo: hot reload
 ├── docker-compose.prod.yml     # producción: imágenes cerradas
-├── docker-compose.debug.yml    # publica puertos que el base deja cerrados
+├── docker-compose.debug.yml    # publica Postgres en el host
 ├── Makefile
 ├── .env.example
-├── docker/postgres/init-databases.sh
-├── gateway/
-├── ms-auth/                    # base db_auth
-├── ms-catalog/                 # base db_catalog
+├── backend/                    # monolito modular, base holocron
+│   └── app/modules/auth/       # primer dominio
 └── frontend/                   # Vite en desarrollo, nginx en producción
 ```
 
-En los servicios Python, el `Dockerfile` y `docker/entrypoint.sh` son el mismo archivo. El contexto de build es la carpeta del servicio, no la raíz. No hay un paquete compartido: un servicio no importa código de otro. El frontend no tiene base de datos.
+El contexto de build de cada imagen es su carpeta, no la raíz. El frontend no tiene base de datos.
 
 ## Red y puertos
 
@@ -58,37 +57,28 @@ Todos los contenedores están en la red `holocron-network` (bridge). El DNS inte
 
 | Desde dentro de la red | Destino |
 |---|---|
-| `http://gateway:8000` | gateway |
-| `http://ms-auth:8000` | ms-auth |
-| `http://ms-catalog:8000` | ms-catalog |
-| `postgres:5432` | PostgreSQL |
+| `http://backend:8000` | backend |
+| `postgres:5432` | PostgreSQL, base `holocron` |
 | `http://frontend:5173` | Vite, solo en desarrollo |
 
-Cada proceso Python escucha en el `8000` de su propio contenedor. Esos puertos no chocan entre sí.
+En el host, el compose de desarrollo publica el backend (`BACKEND_PORT`, por defecto `8000`) y Vite (`FRONTEND_PORT`, por defecto `5173`). Postgres no tiene `ports`. `docker compose ps` puede mostrar `5432/tcp` en ese contenedor: es el puerto interno, no un bind en el host.
 
-En el host, el compose de desarrollo publica el gateway (`GATEWAY_PORT`, por defecto `8000`) y Vite (`FRONTEND_PORT`, por defecto `5173`). `ms-auth`, `ms-catalog` y Postgres no tienen `ports`. `docker compose ps` puede mostrar `8000/tcp` o `5432/tcp` en esos contenedores: es el puerto interno, no un bind en el host.
+El navegador entra por Vite. Vite reenvía todo `/api` a `http://backend:8000`, así que la página y la API comparten origen y `CORS_ORIGINS` puede quedarse vacío. El backend publicado en `8000` sigue sirviendo para `curl` y para `/api/docs`.
 
-El navegador entra por Vite. Vite reenvía todo `/api` a `http://gateway:8000`, así que la página y la API comparten origen y `CORS_ORIGINS` puede quedarse vacío. El gateway publicado en `8000` sigue sirviendo para `curl` y para `/api/docs`.
-
-Las pantallas en `5173` son la maqueta del proyecto anterior. Recorren con datos fijos y no llaman a `ms-auth` ni a `ms-catalog`. El estado de los servicios quedó en `/estado`.
-
-El gateway reescribe el prefijo:
-
-| Petición al gateway | Upstream |
-|---|---|
-| `/api/v1/health/live` y `/api/v1/health/ready` | el propio gateway. Ready exige que ambos microservicios respondan ready |
-| `/api/v1/auth/...` | `http://ms-auth:8000/api/v1/...` |
-| `/api/v1/catalog/...` | `http://ms-catalog:8000/api/v1/...` |
-
-Si el upstream no acepta la conexión, el gateway responde `502`.
-
-Identidad, en `ms-auth` y publicada por el gateway:
+Las pantallas de identidad (`/login`, `/register`, verificación de correo, restablecimiento de contraseña y `/profile/edit`) hablan con el módulo auth. La foto del perfil se guarda en `backend/storage` (en producción, el volumen `backend_storage`) y se publica en `/api/v1/auth/media/...`. El resto de la maqueta sigue con datos fijos. El estado del backend quedó en `/estado`.
 
 | Petición | Efecto |
 |---|---|
-| `POST /api/v1/auth/register` | Crea el usuario. No devuelve token |
-| `POST /api/v1/auth/login` | Devuelve `access_token` si el correo y la contraseña coinciden |
+| `/api/v1/health/live` y `/api/v1/health/ready` | El proceso. Ready hace `SELECT 1` sobre `holocron` |
+| `POST /api/v1/auth/register` | Crea la cuenta y envía el correo de verificación. No devuelve token |
+| `POST /api/v1/auth/login` | Devuelve `access_token` si el correo ya está verificado y la contraseña coincide. Acepta correo o nombre de usuario. Si falta verificar, responde `403` con `code: email_not_verified` |
+| `POST /api/v1/auth/verify-email` | Confirma el correo con el token del enlace |
+| `POST /api/v1/auth/resend-verification` | Reenvía el enlace si la cuenta sigue sin confirmar |
+| `POST /api/v1/auth/forgot-password` | Envía el enlace de restablecimiento si la cuenta existe |
+| `POST /api/v1/auth/reset-password` | Cambia la contraseña con el token del enlace |
 | `GET /api/v1/auth/me` | Exige `Authorization: Bearer` |
+| `PATCH /api/v1/auth/me` | Actualiza el perfil. `multipart/form-data`, con la foto en el campo `photo`. El correo no cambia |
+| `GET /api/v1/auth/media/{ruta}` | Devuelve un archivo de `backend/storage`. Es público: la etiqueta `img` no envía el token |
 
 ## Variables
 
@@ -101,26 +91,29 @@ cp .env.example .env
 | Variable | Dónde aplica | Default |
 |---|---|---|
 | `POSTGRES_USER` | Rol de Postgres | `admin` |
-| `POSTGRES_PASSWORD` | Rol de Postgres y las URL de los servicios | `secret` |
-| `GATEWAY_PORT` | Desarrollo. Puerto publicado del gateway | `8000` |
+| `POSTGRES_PASSWORD` | Rol de Postgres y la URL del backend | `secret` |
+| `BACKEND_PORT` | Desarrollo. Puerto publicado del backend | `8000` |
 | `FRONTEND_PORT` | Desarrollo. Puerto publicado de Vite | `5173` |
 | `HTTP_PORT` | Producción. Puerto publicado de nginx | `8080` |
-| `ENVIRONMENT` | Procesos Python. En producción el default del compose es `production` | `development` |
+| `ENVIRONMENT` | Proceso Python. En producción el default del compose es `production` | `development` |
 | `VITE_USE_POLLING` | `true` si Vite en Docker no ve los archivos al guardar | `false` |
-| `CORS_ORIGINS` | Gateway. Orígenes separados por comas. Vacío = sin orígenes extra | vacío |
-| `JWT_SECRET` | Firma de los tokens que emite `ms-auth` | `holocron-dev-jwt-secret-change-me` |
+| `CORS_ORIGINS` | Backend. Orígenes separados por comas. Vacío = sin orígenes extra | vacío |
+| `JWT_SECRET` | Firma de los tokens del módulo auth | `holocron-dev-jwt-secret-change-me` |
 | `JWT_EXPIRE_MINUTES` | Vida del token | `60` |
+| `APP_PUBLIC_URL` | Origen de los enlaces que van en los correos | `http://localhost:5173` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP de verificación y restablecimiento. El puerto `465` usa SSL | vacío, `465`, vacío, vacío |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Remitente visible | vacío, `Holocron` |
+| `MAIL_ENCRYPTION`, `MAIL_SCHEME` | `ssl` y `smtps` en el puerto 465 | `ssl`, `smtps` |
 
-Compose arma la URL de cada servicio. No pongas `DATABASE_URL` en el `.env` de la raíz: pisaría el valor de los dos microservicios si algún día corres el proceso en el host.
+Compose arma la URL. No pongas `DATABASE_URL` en el `.env` de la raíz: pisaría el valor del contenedor si algún día corres el proceso en el host.
 
 ```
-postgresql+psycopg://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/db_auth
-postgresql+psycopg://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/db_catalog
+postgresql+psycopg://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/holocron
 ```
 
 El esquema `postgresql+psycopg://` elige el driver psycopg 3. Una contraseña con `@`, `:`, `/` o `#` hay que escribirla ya codificada para URL en esa cadena (Compose la interpola tal cual). Un `$` dentro de `.env` se escribe `$$`, porque Compose también interpola.
 
-El rol y la contraseña se aplican solo cuando el volumen está vacío. Cambiarlos en `.env` con un volumen ya creado no modifica el rol existente.
+El rol, la contraseña y la base `holocron` se crean solo cuando el volumen está vacío. Cambiarlos en `.env` con un volumen ya creado no modifica el rol existente. Un volumen creado por el arreglo anterior (bases `db_auth` y `db_catalog`) no tiene `holocron`: haz `make clean` antes de volver a subir. Eso borra los datos.
 
 ## Arranque
 
@@ -130,20 +123,16 @@ make up
 
 Equivale a `docker compose up --build -d`. Orden:
 
-1. Postgres pasa el healthcheck (`pg_isready`).
-2. El script `docker/postgres/init-databases.sh` crea `db_auth` y `db_catalog`. Solo corre si el volumen está vacío.
-3. `ms-auth-init` y `ms-catalog-init` ejecutan `alembic upgrade head` y terminan.
-4. Arrancan `ms-auth` y `ms-catalog`. Su healthcheck pega a `/api/v1/health/ready` (hace `SELECT 1`).
-5. Arranca el gateway cuando los dos están healthy.
-6. Arranca Vite cuando el gateway está healthy. El código de `frontend/` está montado en `/app`. `node_modules` vive en el volumen `holocron-frontend-node-modules`, no en ese mount.
+1. Postgres pasa el healthcheck (`pg_isready` sobre `holocron`).
+2. `backend-init` ejecuta `alembic upgrade head` y termina.
+3. Arranca el backend. Su healthcheck pega a `/api/v1/health/ready` (hace `SELECT 1`).
+4. Arranca Vite cuando el backend está healthy. El código de `frontend/` está montado en `/app`. `node_modules` vive en el volumen `holocron-frontend-node-modules`, no en ese mount.
 
-La UI queda en <http://127.0.0.1:5173>. El código Python del host está montado en `/app` de cada servicio. Uvicorn corre con `--reload` vigilando `app/`. Las dependencias de Python no están en ese mount: viven en `/opt/venv` dentro de la imagen. Si cambias un `pyproject.toml`, hay que regenerar el lock y reconstruir:
+La UI queda en <http://127.0.0.1:5173>. El código Python del host está montado en `/app` del backend. Uvicorn corre con `--reload` vigilando `app/`. Las dependencias de Python no están en ese mount: viven en `/opt/venv` dentro de la imagen. Si cambias `backend/pyproject.toml`, hay que regenerar el lock y reconstruir:
 
 ```bash
-cd ms-auth   # o gateway, o ms-catalog
-uv lock
-cd ..
-make up
+cd backend && uv lock
+cd .. && make up
 ```
 
 Si cambias `frontend/package.json`, el volumen de `node_modules` no se entera solo. Regenera el lock, borra el volumen y vuelve a subir:
@@ -158,31 +147,18 @@ cd .. && make up
 
 ```bash
 curl -fsS http://127.0.0.1:8000/api/v1/health/ready
-curl -fsS http://127.0.0.1:8000/api/v1/auth/health/ready
-curl -fsS http://127.0.0.1:8000/api/v1/catalog/health/ready
-```
-
-La misma API, vista por el proxy de Vite:
-
-```bash
 curl -fsS http://127.0.0.1:5173/api/v1/health/ready
 ```
 
-Docs del gateway: <http://127.0.0.1:8000/api/docs>.
+Docs del backend: <http://127.0.0.1:8000/api/docs>.
 
-Las docs de un microservicio no son alcanzables desde el host con el compose base. Para abrirlas, y para conectar un cliente SQL al puerto `5432`:
+Para conectar un cliente SQL al puerto `5432`:
 
 ```bash
 make debug-up
 ```
 
-Eso suma `docker-compose.debug.yml`: Postgres en `5432`, ms-auth en `8001`, ms-catalog en `8002`. Las docs quedan en <http://127.0.0.1:8001/api/docs> y <http://127.0.0.1:8002/api/docs>. Si alguno de esos puertos ya está ocupado, cambia el número de la izquierda en `docker-compose.debug.yml`.
-
-Sin publicar puertos, desde la red interna:
-
-```bash
-docker compose exec gateway python -c "import urllib.request; print(urllib.request.urlopen('http://ms-auth:8000/api/docs').status)"
-```
+Eso suma `docker-compose.debug.yml` y publica Postgres en `5432`. Si el puerto ya está ocupado, cambia el número de la izquierda en ese archivo.
 
 ## Comandos
 
@@ -193,35 +169,42 @@ docker compose exec gateway python -c "import urllib.request; print(urllib.reque
 | `make up` | Construye y levanta en segundo plano |
 | `make down` | Elimina contenedores. Conserva el volumen |
 | `make start` / `make stop` | Arranca o detiene sin reconstruir ni borrar |
-| `make logs` | Sigue logs de frontend, gateway, microservicios y Postgres |
+| `make logs` | Sigue logs de frontend, backend y Postgres |
 | `make ps` | Estado |
 | `make config` | Compose interpolado, para revisar la config |
-| `make migrate` | `alembic upgrade head` en los dos microservicios. El stack tiene que estar arriba |
+| `make migrate` | `alembic upgrade head`. El stack tiene que estar arriba |
 | `make test` | pytest y vitest en el host. No usa Docker |
-| `make lint` | ruff, mypy, eslint y `tsc` |
+| `make lint` | ruff, mypy, import-linter, eslint y `tsc` |
 | `make fmt` | ruff format |
-| `make shell-gateway` / `shell-auth` / `shell-catalog` / `shell-frontend` | shell del contenedor |
-| `make debug-up` | `up` más los puertos de depuración |
+| `make gen-api` | Regenera los tipos de TypeScript desde el OpenAPI del backend |
+| `make shell-backend` / `shell-frontend` | shell del contenedor |
+| `make debug-up` | `up` más Postgres publicado en `5432` |
 | `make prod-up` | Baja el entorno de desarrollo y levanta producción |
 | `make prod-down` | Detiene producción |
 | `make prod-logs` / `make prod-ps` | Logs y estado de producción |
 | `make prod-migrate` | Migraciones contra el compose de producción |
-| `make clean` | Borra contenedores y volúmenes, incluidas las dos bases |
+| `make clean` | Borra contenedores y volúmenes, incluida la base |
 
 Un segundo `make up` no vuelve a migrar: el contenedor init ya salió con código 0 y Compose lo da por cumplido. Después de añadir una revisión, corre `make migrate`.
 
 ## Migraciones
 
-Cada microservicio tiene su propio Alembic (`alembic.ini`, `migrations/`). La revisión `0001_baseline` no crea tablas; deja creada `alembic_version` en la base de ese servicio.
+El backend tiene un Alembic (`backend/alembic.ini`, `backend/migrations/`). La revisión `0001_baseline` no crea tablas; deja creada `alembic_version`.
 
-Los modelos nuevos se importan en `app/models/__init__.py` para que `Base.metadata` los vea. Generar una revisión dentro del contenedor escribe el archivo en el mount, o sea en el host:
+Los modelos de cada módulo se importan en `backend/migrations/env.py` para que `Base.metadata` los vea. Generar una revisión dentro del contenedor escribe el archivo en el mount, o sea en el host:
 
 ```bash
-docker compose exec ms-auth alembic revision --autogenerate -m "mensaje"
+docker compose exec backend alembic revision --autogenerate -m "mensaje"
 make migrate
 ```
 
-Lo mismo con `ms-catalog`. No compartas `migrations/` ni modelos entre los dos: cada carpeta tiene que poder irse a otro repositorio sin arrastrar al otro.
+## Un dominio nuevo
+
+1. Crea `backend/app/modules/<dominio>/` con `api.py`, `service.py`, `schemas.py`, `models.py` y `repository.py`.
+2. Importa los modelos en `backend/migrations/env.py` y monta el router en `backend/app/api.py` con su prefijo.
+3. El dominio no consulta las tablas de otro. Pide lo que necesite por el servicio o los schemas de ese módulo.
+4. Suma un contrato en `backend/pyproject.toml` si la frontera nueva tiene que vigilarse con `uv run lint-imports`.
+5. `make migrate`, `make gen-api` y `make up`.
 
 ## Producción
 
@@ -231,18 +214,18 @@ make prod-up
 
 Eso ejecuta `docker compose down` del archivo de desarrollo y luego `docker compose -f docker-compose.prod.yml up --build -d`.
 
-- Los servicios Python usan el `CMD` del `Dockerfile`: Uvicorn sin `--reload` y sin montar el código del host.
-- `ms-auth-init` y `ms-catalog-init` migran con el código que quedó dentro de la imagen.
-- `restart: unless-stopped` en Postgres, los microservicios, el gateway y nginx.
-- El único puerto publicado es nginx (`HTTP_PORT`, por defecto `8080`). El gateway, los microservicios y Postgres se quedan en la red interna.
-- nginx sirve `frontend/dist` y reenvía `/api` a `http://gateway:8000`. La UI y la API siguen en el mismo origen.
+- El backend se construye con el target `prod` del `Dockerfile`: Uvicorn sin `--reload` y sin montar el código del host.
+- `backend-init` migra con el código que quedó dentro de la imagen.
+- `restart: unless-stopped` en Postgres, el backend y nginx.
+- El único puerto publicado es nginx, atado a `127.0.0.1` (`HTTP_PORT`, por defecto `8080`). El backend y Postgres se quedan en la red interna.
+- nginx sirve `frontend/dist` y reenvía `/api` a `http://backend:8000`. La UI y la API siguen en el mismo origen.
+- Las fotos viven en el volumen `holocron-backend-storage`.
 
 ```bash
 curl -fsS http://127.0.0.1:8080/api/v1/health/ready
-curl -fsS http://127.0.0.1:8080/api/v1/auth/health/ready
 ```
 
-La UI queda en <http://127.0.0.1:8080>. Las docs del gateway, a través de nginx: <http://127.0.0.1:8080/api/docs>.
+La UI queda en <http://127.0.0.1:8080>. Las docs, a través de nginx: <http://127.0.0.1:8080/api/docs>.
 
 Para volver al hot reload: `make prod-down` y después `make up`. El volumen `holocron-pgdata` es el mismo en los dos compose.
 
@@ -250,20 +233,12 @@ Para volver al hot reload: `make prod-down` y después `make up`. El volumen `ho
 
 ## Tests
 
-`make test` y `make lint` crean un `.venv` dentro de cada servicio Python (está en `.gitignore`) y usan el `node_modules` de `frontend/`. Los tests de `ms-auth` y `ms-catalog` sustituyen la sesión por SQLite en memoria. Los del gateway sustituyen el cliente HTTP. Los del frontend sustituyen `fetch`. Ninguno abre Postgres ni los puertos publicados.
-
-## Añadir un servicio
-
-1. Copia `ms-catalog` a una carpeta nueva y cambia el nombre del proyecto en su `pyproject.toml`. Corre `uv lock` ahí.
-2. Añade `CREATE DATABASE` de su base en `docker/postgres/init-databases.sh`. Con un volumen ya existente el script no se repite: crea la base a mano o haz `make clean` antes de volver a subir (eso borra los datos).
-3. En `docker-compose.yml`, clona el bloque del servicio y el de su init. Sin `ports`. Su `DATABASE_URL` apunta a `postgres:5432/<su base>`.
-4. En el gateway, añade la variable con la URL interna y una ruta que quite el prefijo, igual que `/api/v1/auth` y `/api/v1/catalog`.
-5. `make up`.
+`make test` y `make lint` crean un `.venv` dentro de `backend/` (está en `.gitignore`) y usan el `node_modules` de `frontend/`. Los tests del backend sustituyen la sesión por SQLite en memoria. Los del frontend sustituyen `fetch`. Ninguno abre Postgres ni los puertos publicados.
 
 ## Parar
 
 ```bash
 make down        # desarrollo: contenedores fuera, datos conservados
 make prod-down   # producción
-make clean       # además borra holocron-pgdata y el volumen de node_modules
+make clean       # además borra holocron-pgdata, el storage y el volumen de node_modules
 ```

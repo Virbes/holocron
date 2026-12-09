@@ -1,0 +1,13 @@
+---
+description: El OpenAPI del backend es el contrato que consume el frontend.
+alwaysApply: true
+---
+
+# Contrato de la API
+
+La API de FastAPI es la fuente de verdad. El frontend usa los tipos generados en `src/api/generated/schema.ts`.
+
+- Toda ruta pública lleva el prefijo `/api/v1`.
+- Agregar un campo es compatible. Renombrar o quitar un campo pide otra versión.
+- Si cambia un schema, el mismo cambio regenera los tipos con `make gen-api`.
+- El navegador llama a `/api/v1/...` por el mismo origen. Vite y nginx reenvían ese prefijo al backend.

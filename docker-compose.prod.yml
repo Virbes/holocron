@@ -29,94 +29,63 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
-      POSTGRES_DB: postgres
+      POSTGRES_DB: holocron
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d holocron"]
       interval: 5s
       timeout: 3s
       retries: 10
     networks:
       - holocron-network
 
-  ms-auth-init:
+  backend-init:
     <<: *python
-    image: holocron-ms-auth
-    build: ./ms-auth
+    image: holocron-backend
+    build:
+      context: ./backend
+      target: prod
     command: ["init"]
     restart: "no"
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/holocron
     depends_on:
       postgres:
         condition: service_healthy
 
-  ms-auth:
+  backend:
     <<: *python
-    image: holocron-ms-auth
-    build: ./ms-auth
-    container_name: holocron-auth
+    image: holocron-backend
+    build:
+      context: ./backend
+      target: prod
+    container_name: holocron-backend
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_auth
-      APP_NAME: ms-auth
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/holocron
+      APP_NAME: Holocron
       JWT_SECRET: ${JWT_SECRET:-holocron-dev-jwt-secret-change-me}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      ms-auth-init:
-        condition: service_completed_successfully
-    healthcheck: *ready
-
-  ms-catalog-init:
-    <<: *python
-    image: holocron-ms-catalog
-    build: ./ms-catalog
-    command: ["init"]
-    restart: "no"
-    environment:
-      ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  ms-catalog:
-    <<: *python
-    image: holocron-ms-catalog
-    build: ./ms-catalog
-    container_name: holocron-catalog
-    environment:
-      ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-secret}@postgres:5432/db_catalog
-      APP_NAME: ms-catalog
-    depends_on:
-      postgres:
-        condition: service_healthy
-      ms-catalog-init:
-        condition: service_completed_successfully
-    healthcheck: *ready
-
-  gateway:
-    <<: *python
-    image: holocron-gateway
-    build: ./gateway
-    container_name: holocron-gateway
-    environment:
-      ENVIRONMENT: ${ENVIRONMENT:-production}
-      APP_NAME: gateway
-      AUTH_SERVICE_URL: http://ms-auth:8000
-      CATALOG_SERVICE_URL: http://ms-catalog:8000
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_SCHEME: ${MAIL_SCHEME:-smtps}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-465}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-ssl}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Holocron}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes:
+      - backend_storage:/app/storage
     depends_on:
-      ms-auth:
+      postgres:
         condition: service_healthy
-      ms-catalog:
-        condition: service_healthy
+      backend-init:
+        condition: service_completed_successfully
     healthcheck: *ready
 
   frontend:
@@ -127,9 +96,9 @@ services:
     container_name: holocron-frontend
     restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
     depends_on:
-      gateway:
+      backend:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/v1/health/ready"]
@@ -148,3 +117,5 @@ networks:
 volumes:
   pgdata:
     name: holocron-pgdata
+  backend_storage:
+    name: holocron-backend-storage

@@ -1,8 +1,11 @@
 // @ts-nocheck
 import { useState } from 'react';
-import { useNavigate, Link } from "react-router-dom";
-import { useFields } from "@/hooks/useFields";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Mail, AlertTriangle, CheckCircle2Icon, AlertCircleIcon } from 'lucide-react';
+import { resendVerification } from "@/api/auth";
+import { pendingEmail, rememberPendingEmail } from "@/auth/session";
+import { apiProblem } from "@/utils/fieldErrors";
+import { InputAuth } from '@/components/app/ui';
 
 import {
     Alert,
@@ -18,23 +21,38 @@ interface VerificationNoticeProps {
     email: string;
 }
 
-export default function VerificationNotice({ email }: VerificationNoticeProps) {
+function emailFromState(state: unknown): string {
+    if (!state || typeof state !== 'object' || !('email' in state)) return '';
+    const value = (state as { email?: unknown }).email;
+    return typeof value === 'string' ? value : '';
+}
+
+export default function VerificationNotice({ email: emailProp = '' }: Partial<VerificationNoticeProps>) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const initialEmail = emailProp || emailFromState(location.state) || pendingEmail();
 
+    const [email, setEmail] = useState(initialEmail);
     const [isResendEmailVerification, setIsResendEmailVerification] = useState(false);
-
-    const { post, processing, errors } = useFields({
-        email: email,
-    });
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
 
     const handleResendEmailVerification = () => {
-        if (confirm('¿Estás seguro de querer reenviar el correo de verificación?')) {
-            post("/verification-notice", {
-                onSuccess: () => {
-                    setIsResendEmailVerification(true);
-                },
-            });
+        const target = email.trim();
+        if (!target) {
+            setErrors({ email: 'escribe el correo con el que te registraste' });
+            return;
         }
+        setProcessing(true);
+        setErrors({});
+        rememberPendingEmail(target);
+        resendVerification(target)
+            .then(() => setIsResendEmailVerification(true))
+            .catch((error: unknown) => {
+                const problem = apiProblem(error);
+                setErrors({ email: problem.message || 'no se pudo reenviar el correo' });
+            })
+            .finally(() => setProcessing(false));
     }
 
     return (
@@ -67,7 +85,7 @@ export default function VerificationNotice({ email }: VerificationNoticeProps) {
                         <Alert>
                             <AlertCircleIcon className="w-4 h-4" />
                             <AlertTitle className="text-red-700 font-bold">Error</AlertTitle>
-                            <AlertDescription className="text-red-700">Correo electrónico no encontrado</AlertDescription>
+                            <AlertDescription className="text-red-700">{errors.email}</AlertDescription>
                         </Alert>
                     )}
 
@@ -85,8 +103,23 @@ export default function VerificationNotice({ email }: VerificationNoticeProps) {
 
                     <div>
                         <Paragraph className="text-[13px] text-gray-500">
-                            Hemos enviado un correo de verificación a tu dirección de email <Span className="font-bold">{email}</Span>. Revisa tu bandeja de entrada y haz clic en el enlace para confirmar tu cuenta.
+                            {email
+                                ? <>Hemos enviado un correo de verificación a tu dirección de email <Span className="font-bold">{email}</Span>. Revisa tu bandeja de entrada y haz clic en el enlace para confirmar tu cuenta.</>
+                                : 'Escribe el correo con el que te registraste para reenviar el enlace de confirmación.'}
                         </Paragraph>
+                        {!initialEmail && (
+                            <div className="mt-3">
+                                <InputAuth
+                                    type="email"
+                                    autoComplete="email"
+                                    placeholder="Correo electrónico"
+                                    name="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    error={errors.email}
+                                />
+                            </div>
+                        )}
 
                         <Paragraph className="text-[13px] text-gray-500 mt-4">
                             No me llegó el correo

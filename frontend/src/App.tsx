@@ -12,6 +12,7 @@ import {
   AdminUser,
   AdminUsers,
   EventSignup,
+  ForgotPasswordScreen,
   LoginScreen,
   MemberResults,
   AccountEditPage,
@@ -29,6 +30,7 @@ import {
   PublicResult,
   PublicResults,
   RegisterScreen,
+  ResetPasswordScreen,
   RoleScreen,
   TermsScreen,
   VerifiedScreen,
@@ -48,6 +50,8 @@ export function App() {
         <Route path="/terms-and-conditions" element={<TermsScreen />} />
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/register" element={<RegisterScreen />} />
+        <Route path="/forgot-password" element={<ForgotPasswordScreen />} />
+        <Route path="/reset-password" element={<ResetPasswordScreen />} />
         <Route path="/select-role" element={<RoleScreen />} />
         <Route path="/verification-notice" element={<NoticeScreen />} />
         <Route path="/verify-email" element={<VerifiedScreen />} />

@@ -1,19 +1,8 @@
 import { apiGet } from "./client";
+import type { components } from "./generated/schema";
 
-export type Ready = {
-  status: string;
-  environment: string;
-  database?: string;
-};
+export type Ready = components["schemas"]["HealthRead"];
 
-export function fetchGatewayReady(): Promise<Ready> {
+export function fetchBackendReady(): Promise<Ready> {
   return apiGet<Ready>("/health/ready");
-}
-
-export function fetchAuthReady(): Promise<Ready> {
-  return apiGet<Ready>("/auth/health/ready");
-}
-
-export function fetchCatalogReady(): Promise<Ready> {
-  return apiGet<Ready>("/catalog/health/ready");
 }

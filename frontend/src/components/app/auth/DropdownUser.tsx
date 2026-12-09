@@ -29,7 +29,11 @@ const modes = [
 
 export const DropdownUser = () => {
     const navigate = useNavigate();
-    const { auth, signOut, switchRole } = useViewer();
+    const { auth, signOut, switchRole, booting } = useViewer();
+
+    if (booting) {
+        return null;
+    }
 
     if (!auth.user) {
         return (

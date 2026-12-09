@@ -4,14 +4,15 @@ import { type FormEventHandler, useState } from 'react';
 import { Link, useNavigate } from "react-router-dom";
 import { useViewer } from "@/viewer";
 import { useFields } from "@/hooks/useFields";
+import { loginAccount } from "@/api/auth";
+import { rememberPendingEmail } from "@/auth/session";
+import { apiProblem } from "@/utils/fieldErrors";
 
 import { Button } from '@/components/ui/button';
 import { InputAuth } from '@/components/app/ui';
 import AuthWrapper from '../components/AuthWrapper';
 
 import { H1, H2, Span } from '@/components/app/ui/Typography';
-
-import type { SharedData } from '@/types';
 
 type LoginForm = {
     email: string;
@@ -23,13 +24,16 @@ interface LoginProps {
     canResetPassword: boolean;
 }
 
-export default function Login({ canResetPassword }: LoginProps) {
+export default function Login({ canResetPassword = true }: LoginProps) {
 
     const navigate = useNavigate();
     const { name, signIn } = useViewer();
     const [showPassword, setShowPassword] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [banner, setBanner] = useState<string | null>(null);
 
-    const { data, setData, processing, errors, reset } = useFields<Required<LoginForm>>({
+    const { data, setData, reset } = useFields<Required<LoginForm>>({
         email: '',
         password: '',
         remember: false,
@@ -37,9 +41,34 @@ export default function Login({ canResetPassword }: LoginProps) {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        signIn();
-        reset('password');
-        navigate('/');
+        setProcessing(true);
+        setErrors({});
+        setBanner(null);
+        loginAccount(data.email.trim(), data.password)
+            .then((token) => {
+                signIn(token.access_token, token.user);
+                reset('password');
+                navigate('/');
+            })
+            .catch((error: unknown) => {
+                const problem = apiProblem(error);
+                if (problem.code === 'email_not_verified') {
+                    const email = problem.fields.email || data.email.trim();
+                    rememberPendingEmail(email);
+                    navigate('/verification-notice', { state: { email } });
+                    return;
+                }
+                if (problem.status === 401) {
+                    setErrors({ email: problem.message || 'credenciales' });
+                    return;
+                }
+                if (Object.keys(problem.fields).length > 0) {
+                    setErrors(problem.fields);
+                    return;
+                }
+                setBanner(problem.message || 'No se pudo iniciar sesión.');
+            })
+            .finally(() => setProcessing(false));
     };
 
     // Función para obtener el mensaje de error apropiado
@@ -96,6 +125,18 @@ export default function Login({ canResetPassword }: LoginProps) {
                     <H2>Iniciar sesión</H2>
                 </div>
 
+                {banner && (
+                    <div className="rounded-lg border p-4 bg-red-50 border-red-200">
+                        <div className="flex items-start space-x-3">
+                            <XCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+                            <div className="flex-1">
+                                <h3 className="font-semibold text-sm text-red-900">No se pudo entrar</h3>
+                                <p className="text-sm mt-1 text-red-800">{banner}</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Error Message */}
                 {errorMessage && (
                     <div className={`rounded-lg border p-4 ${errorMessage.type === 'error'
@@ -125,8 +166,8 @@ export default function Login({ canResetPassword }: LoginProps) {
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2">
                         <InputAuth
-                            type="email"
-                            autoComplete="email"
+                            type="text"
+                            autoComplete="username"
                             placeholder="Usuario o correo electrónico"
                             name="email"
                             value={data.email}
@@ -158,7 +199,7 @@ export default function Login({ canResetPassword }: LoginProps) {
 
                     <div>
                         {canResetPassword && (
-                            <Link to="#" className="ml-auto text-sm text-gray-500 hover:text-gray-700 font-medium underline" tabIndex={5}>
+                            <Link to="/forgot-password" className="ml-auto text-sm text-gray-500 hover:text-gray-700 font-medium underline" tabIndex={5}>
                                 Olvidé mi contraseña
                             </Link>
                         )}
@@ -184,11 +225,11 @@ export default function Login({ canResetPassword }: LoginProps) {
                     </div>
 
                     <div className="flex gap-4">
-                        <Button className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
+                        <Button type="button" className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer">
                             <img src="/images/icons/facebook.png" alt="Facebook" className="w-5 h-5" />
                             Facebook
                         </Button>
-                        <Button className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 cursor-pointer">
+                        <Button type="button" className="flex-1 flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 cursor-pointer">
                             <img src="/images/icons/google.svg" alt="Google" className="w-5 h-5" />
                             Google
                         </Button>

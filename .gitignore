@@ -21,3 +21,6 @@ frontend/dist/
 
 # Archivos personales
 /vzt/
+
+# Fotos subidas por ms-auth
+ms-auth/storage/

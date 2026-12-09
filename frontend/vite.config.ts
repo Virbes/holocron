@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-// Dentro de Compose: BACKEND_URL=http://gateway:8000. En el host, el gateway publicado.
+// Dentro de Compose: BACKEND_URL=http://backend:8000. En el host, el backend publicado.
 const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 const hmrClientPort = process.env.VITE_HMR_CLIENT_PORT;
 
@@ -25,7 +25,7 @@ export default defineConfig({
     watch: { usePolling: process.env.VITE_USE_POLLING === "true" },
     hmr: hmrClientPort ? { clientPort: Number(hmrClientPort) } : undefined,
     proxy: {
-      // El navegador llama a Vite. /api sale hacia el gateway, un solo origen.
+      // El navegador llama a Vite. /api sale hacia el backend, un solo origen.
       "/api": { target: backendUrl, changeOrigin: true },
     },
   },

@@ -25,6 +25,7 @@ export default tseslint.config(
       "src/utils/index.ts",
       "src/utils/stringUtils.ts",
       "src/utils/timeUtil.ts",
+      "src/api/generated/**",
     ],
   },
   {
@@ -41,6 +42,19 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/api/client.ts", "src/api/generated/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name='fetch']",
+          message: "Usa el cliente de src/api/client.ts.",
+        },
+      ],
     },
   },
 );
