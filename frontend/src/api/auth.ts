@@ -4,6 +4,14 @@ import type { components } from "./generated/schema";
 type Schemas = components["schemas"];
 
 export type User = Schemas["UserRead"];
+export type UserType = Schemas["UserType"];
+
+/** Coincide con el enum `UserType` del backend. Si falta un valor, TypeScript no compila. */
+export const userTypes = {
+  superadmin: "superadmin",
+  organizer: "organizer",
+  participant: "participant",
+} as const satisfies Record<UserType, UserType>;
 export type Token = Schemas["TokenRead"];
 export type RegisterInput = Schemas["RegisterIn"];
 export type Gender = RegisterInput["gender"];

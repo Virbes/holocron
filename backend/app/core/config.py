@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     mail_encryption: str = "ssl"
     mail_from_address: str = ""
     mail_from_name: str = "Holocron"
-    # Vacío = backend/storage junto al código. En el contenedor eso es /app/storage.
+    # Vacío = backend/storage. public/ se publica en /storage; private/ no se monta.
     storage_dir: str = ""
 
     @property

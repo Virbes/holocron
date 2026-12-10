@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, UploadFile, status
-from fastapi.responses import FileResponse
 
 from app.core.deps import DBSession
 from app.modules.auth.schemas import (
@@ -18,7 +17,6 @@ from app.modules.auth.service import (
     CurrentUser,
     confirm_email,
     login_user,
-    open_media,
     register_user,
     request_password_reset,
     resend_verification_email,
@@ -98,10 +96,3 @@ def forgot_password(body: EmailIn, db: DBSession) -> DetailRead:
 @router.post("/reset-password", response_model=DetailRead)
 def reset_password(body: ResetPasswordIn, db: DBSession) -> DetailRead:
     return reset_user_password(db, body)
-
-
-@router.get("/media/{path:path}")
-def media(path: str) -> FileResponse:
-    """La foto de perfil es pública: la etiqueta img no manda el token."""
-    file, media_type = open_media(path)
-    return FileResponse(file, media_type=media_type)

@@ -22,5 +22,8 @@ frontend/dist/
 # Archivos personales
 /vzt/
 
-# Fotos subidas por ms-auth
-ms-auth/storage/
+# Fotos y archivos subidos. Las carpetas public/ y private/ se conservan.
+backend/storage/public/*
+backend/storage/private/*
+!backend/storage/public/.gitkeep
+!backend/storage/private/.gitkeep

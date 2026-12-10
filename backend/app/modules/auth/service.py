@@ -1,7 +1,6 @@
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, Header, UploadFile, status
@@ -12,7 +11,7 @@ from app.core.config import get_settings
 from app.core.deps import DBSession
 from app.core.errors import DomainError
 from app.modules.auth.mail import send_password_reset, send_verification
-from app.modules.auth.models import User
+from app.modules.auth.models import User, UserType, checked_user_type
 from app.modules.auth.repository import (
     find_by_email as find_user_by_email,
 )
@@ -43,8 +42,6 @@ from app.modules.auth.storage import (
     delete_stored,
     extension_for,
     looks_like_image,
-    media_type_for,
-    resolve_stored,
     save_user_photo,
 )
 from app.modules.auth.tokens import (
@@ -71,6 +68,7 @@ def to_user_read(user: User) -> UserRead:
         lastname=user.lastname,
         email=user.email,
         gender=gender,
+        user_type=checked_user_type(user.user_type),
         email_verified=user.email_verified_at is not None,
         photo=user.photo,
         phone=user.phone,
@@ -140,6 +138,7 @@ def register_user(db: Session, body: RegisterIn) -> UserRead:
         email=email,
         password_hash=hash_password(body.password),
         gender=body.gender,
+        user_type=checked_user_type(UserType.PARTICIPANT),
         accept_terms=True,
         is_active=True,
     )
@@ -348,10 +347,3 @@ def update_profile(
         delete_stored(previous)
     db.refresh(current)
     return to_user_read(current)
-
-
-def open_media(path: str) -> tuple[Path, str]:
-    file = resolve_stored(path)
-    if file is None or not file.is_file():
-        raise DomainError(status_code=status.HTTP_404_NOT_FOUND, detail="archivo no encontrado")
-    return file, media_type_for(file)

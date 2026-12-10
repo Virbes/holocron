@@ -1,6 +1,6 @@
 # Holocron
 
-Plataforma para organizar eventos deportivos. La primera versión persigue carreras: crearlas con su información, inscribir participantes, cobrar y mostrar resultados y posiciones. Roles, espacios y alcance están en `docs/contexto.md`.
+Plataforma para organizar eventos deportivos. La primera versión persigue carreras: crearlas con su información, inscribir participantes, cobrar y mostrar resultados y posiciones. Tipos de persona, espacios y alcance están en `docs/contexto.md`.
 
 Esa nota orienta. El flujo de cada módulo se define al construirlo. Si el módulo en curso pide otra cosa, manda el módulo.
 

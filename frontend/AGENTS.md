@@ -15,5 +15,5 @@ React, TypeScript y Vite. Las pantallas heredadas del proyecto Laravel viven en 
 - El único `fetch` está en `src/api/client.ts`. El resto usa `apiGet`, `apiPost` o `apiForm`.
 - Los tipos de la API salen de `make gen-api` y quedan en `src/api/generated/schema.ts`. No se duplican a mano.
 - Los datos del servidor van con TanStack Query.
-- El navegador llama a `/api/v1/...`. Vite y nginx reenvían ese prefijo. El código del cliente no nombra el host del contenedor.
+- El navegador llama a `/api/v1/...`. Vite y nginx reenvían ese prefijo. Los archivos de `storage/public` se piden en `/storage/...`, también por el mismo origen. El código del cliente no nombra el host del contenedor.
 - Solo entran al bundle variables `VITE_`. Ningún secreto.

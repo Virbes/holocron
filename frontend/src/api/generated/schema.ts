@@ -164,26 +164,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/media/{path}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Media
-         * @description La foto de perfil es pública: la etiqueta img no manda el token.
-         */
-        get: operations["media_api_v1_auth_media__path__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -354,6 +334,7 @@ export interface components {
              * @enum {string}
              */
             gender: "male" | "female";
+            user_type: components["schemas"]["UserType"];
             /** Email Verified */
             email_verified: boolean;
             /** Photo */
@@ -373,6 +354,12 @@ export interface components {
             /** Country */
             country?: string | null;
         };
+        /**
+         * UserType
+         * @description Tipo de persona. La columna es texto; el código solo escribe estos valores.
+         * @enum {string}
+         */
+        UserType: "superadmin" | "organizer" | "participant";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -686,37 +673,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    media_api_v1_auth_media__path__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                path: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -2,7 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator, model_validator
 
-from app.modules.auth.storage import public_storage_url
+from app.core.storage import public_storage_url
+from app.modules.auth.models import UserType
 
 
 class RegisterIn(BaseModel):
@@ -51,6 +52,7 @@ class UserRead(BaseModel):
     lastname: str
     email: EmailStr
     gender: Literal["male", "female"]
+    user_type: UserType
     email_verified: bool
     photo: str | None = None
     photo_url: str | None = None

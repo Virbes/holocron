@@ -25,8 +25,9 @@ export default defineConfig({
     watch: { usePolling: process.env.VITE_USE_POLLING === "true" },
     hmr: hmrClientPort ? { clientPort: Number(hmrClientPort) } : undefined,
     proxy: {
-      // El navegador llama a Vite. /api sale hacia el backend, un solo origen.
+      // El navegador llama a Vite. /api y /storage salen hacia el backend.
       "/api": { target: backendUrl, changeOrigin: true },
+      "/storage": { target: backendUrl, changeOrigin: true },
     },
   },
   test: {

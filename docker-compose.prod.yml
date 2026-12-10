@@ -97,6 +97,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/storage
+        read_only: true
+        volume:
+          subpath: public
     depends_on:
       backend:
         condition: service_healthy

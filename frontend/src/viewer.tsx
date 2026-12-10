@@ -3,12 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 
-import type { User as SessionUser } from "./api/auth";
+import { userTypes, type User as SessionUser, type UserType } from "./api/auth";
 import { clearToken, getToken, setToken } from "./auth/session";
 import { useSession } from "./hooks/useSession";
 import { mockUser } from "./studio/fixtures";
 
-type Role = "superadmin" | "organizer" | "participant";
+type Role = UserType;
 
 type Viewer = {
   name: string;
@@ -30,8 +30,16 @@ const ViewerContext = createContext<Viewer | null>(null);
 
 const forcedPrefixes = ["/admin", "/participant", "/organizer", "/profile", "/settings", "/select-role"];
 
+function personType(value: string): Role {
+  if (value === userTypes.superadmin || value === userTypes.organizer || value === userTypes.participant) {
+    return value;
+  }
+  return userTypes.participant;
+}
+
 function asAccount(user: SessionUser): typeof mockUser {
   const fullname = `${user.firstname} ${user.lastname}`.trim();
+  const type = personType(user.user_type);
   return {
     ...mockUser,
     id: user.id,
@@ -53,7 +61,7 @@ function asAccount(user: SessionUser): typeof mockUser {
     zip: user.zip ?? "",
     country: user.country ?? "",
     registered_events: [],
-    roles: [{ name: "participant" }],
+    roles: [{ name: type }],
   };
 }
 
@@ -62,9 +70,10 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const session = useSession();
   const [mockSignedIn, setMockSignedIn] = useState(false);
-  const [mockRole, setMockRole] = useState<Role>("superadmin");
+  const [mockRole, setMockRole] = useState<Role>(userTypes.superadmin);
   const forced = forcedPrefixes.some((prefix) => location.pathname.startsWith(prefix));
   const account = session.data ? asAccount(session.data) : null;
+  const accountType = session.data ? personType(session.data.user_type) : null;
   const booting = getToken() !== null && session.data === undefined && !session.isError;
   // La maqueta de los portales sigue visible sin sesión. Una sesión real manda.
   const showMock = account === null && !booting && (mockSignedIn || forced);
@@ -75,12 +84,12 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
     url: `${location.pathname}${location.search}`,
     auth: {
       user: account ?? (showMock ? mockUser : null),
-      roles: account
-        ? ["participant"]
+      roles: accountType
+        ? [accountType]
         : showMock
-          ? ["superadmin", "organizer", "participant"]
+          ? [userTypes.superadmin, userTypes.organizer, userTypes.participant]
           : [],
-      currentRole: account ? "participant" : showMock ? mockRole : null,
+      currentRole: accountType ? accountType : showMock ? mockRole : null,
     },
     flash: {},
     booting,

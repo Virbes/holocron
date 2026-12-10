@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from app.api import api_router
 from app.core.config import get_settings
 from app.core.errors import DomainError
+from app.core.storage import PublicFiles, ensure_storage
 
 settings = get_settings()
 
@@ -26,6 +27,8 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+ensure_storage()
+app.mount("/storage", PublicFiles(), name="public-storage")
 
 
 def _field_errors(exc: RequestValidationError) -> dict[str, str]:

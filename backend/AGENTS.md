@@ -31,3 +31,11 @@ Dentro de `app/modules/<modulo>/`:
 
 - El esquema cambia solo con una migración nueva. No se edita una revisión ya aplicada.
 - Cada módulo es dueño de sus tablas.
+
+## Datos de desarrollo
+
+La siembra local y las factories están en `docs/seed.md`. Un módulo nuevo agrega `factories.py` junto a su modelo y, si necesita filas fijas en local, un `seed.py` registrado en `app/seed/registry.py`. El volumen inventado va en otra clase de ese seeder, no en las cuentas fijas. La aplicación no importa `app.seed`.
+
+## Archivos
+
+`backend/storage/public` se monta en `/storage`. `backend/storage/private` no se monta y no tiene ruta. Un archivo nuevo es público. Uno privado solo cuando el módulo lo pida de forma explícita.

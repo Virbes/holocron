@@ -25,6 +25,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY --chown=app:app . /app
 
 FROM base AS dev
+# factory_boy y el resto del grupo dev solo entran en esta imagen. Producción se queda en base.
+USER root
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
 USER app
 EXPOSE 8000
 ENTRYPOINT ["entrypoint.sh"]

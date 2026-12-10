@@ -63,14 +63,14 @@ Todos los contenedores están en la red `holocron-network` (bridge). El DNS inte
 
 En el host, el compose de desarrollo publica el backend (`BACKEND_PORT`, por defecto `8000`) y Vite (`FRONTEND_PORT`, por defecto `5173`). Postgres no tiene `ports`. `docker compose ps` puede mostrar `5432/tcp` en ese contenedor: es el puerto interno, no un bind en el host.
 
-El navegador entra por Vite. Vite reenvía todo `/api` a `http://backend:8000`, así que la página y la API comparten origen y `CORS_ORIGINS` puede quedarse vacío. El backend publicado en `8000` sigue sirviendo para `curl` y para `/api/docs`.
+El navegador entra por Vite. Vite reenvía `/api` y `/storage` a `http://backend:8000`, así que la página, la API y los archivos públicos comparten origen y `CORS_ORIGINS` puede quedarse vacío. El backend publicado en `8000` sigue sirviendo para `curl` y para `/api/docs`.
 
-Las pantallas de identidad (`/login`, `/register`, verificación de correo, restablecimiento de contraseña y `/profile/edit`) hablan con el módulo auth. La foto del perfil se guarda en `backend/storage` (en producción, el volumen `backend_storage`) y se publica en `/api/v1/auth/media/...`. El resto de la maqueta sigue con datos fijos. El estado del backend quedó en `/estado`.
+Las pantallas de identidad (`/login`, `/register`, verificación de correo, restablecimiento de contraseña y `/profile/edit`) hablan con el módulo auth. La foto del perfil se guarda en `backend/storage/public` y se publica en `/storage/...`. `backend/storage/private` no se monta: un archivo va ahí solo cuando un módulo lo pida. El resto de la maqueta sigue con datos fijos. El estado del backend quedó en `/estado`.
 
 | Petición | Efecto |
 |---|---|
 | `/api/v1/health/live` y `/api/v1/health/ready` | El proceso. Ready hace `SELECT 1` sobre `holocron` |
-| `POST /api/v1/auth/register` | Crea la cuenta y envía el correo de verificación. No devuelve token |
+| `POST /api/v1/auth/register` | Crea la cuenta como `participant` y envía el correo de verificación. No devuelve token |
 | `POST /api/v1/auth/login` | Devuelve `access_token` si el correo ya está verificado y la contraseña coincide. Acepta correo o nombre de usuario. Si falta verificar, responde `403` con `code: email_not_verified` |
 | `POST /api/v1/auth/verify-email` | Confirma el correo con el token del enlace |
 | `POST /api/v1/auth/resend-verification` | Reenvía el enlace si la cuenta sigue sin confirmar |
@@ -78,7 +78,7 @@ Las pantallas de identidad (`/login`, `/register`, verificación de correo, rest
 | `POST /api/v1/auth/reset-password` | Cambia la contraseña con el token del enlace |
 | `GET /api/v1/auth/me` | Exige `Authorization: Bearer` |
 | `PATCH /api/v1/auth/me` | Actualiza el perfil. `multipart/form-data`, con la foto en el campo `photo`. El correo no cambia |
-| `GET /api/v1/auth/media/{ruta}` | Devuelve un archivo de `backend/storage`. Es público: la etiqueta `img` no envía el token |
+| `GET /storage/{ruta}` | Archivo de `backend/storage/public`. En desarrollo lo reenvía Vite; en producción nginx lo sirve como estático. `storage/private` no tiene ruta |
 
 ## Variables
 
@@ -152,13 +152,7 @@ curl -fsS http://127.0.0.1:5173/api/v1/health/ready
 
 Docs del backend: <http://127.0.0.1:8000/api/docs>.
 
-Para conectar un cliente SQL al puerto `5432`:
-
-```bash
-make debug-up
-```
-
-Eso suma `docker-compose.debug.yml` y publica Postgres en `5432`. Si el puerto ya está ocupado, cambia el número de la izquierda en ese archivo.
+Para abrir la base desde DBeaver, TablePlus u otro cliente, los datos de conexión están en [docs/base-de-datos.md](docs/base-de-datos.md). El atajo es `make debug-up`, que publica Postgres en `5432`.
 
 ## Comandos
 
@@ -198,6 +192,10 @@ docker compose exec backend alembic revision --autogenerate -m "mensaje"
 make migrate
 ```
 
+## Siembra local
+
+Los datos de prueba no entran al arranque ni al Makefile. El procedimiento está en [docs/seed.md](docs/seed.md).
+
 ## Un dominio nuevo
 
 1. Crea `backend/app/modules/<dominio>/` con `api.py`, `service.py`, `schemas.py`, `models.py` y `repository.py`.
@@ -218,8 +216,8 @@ Eso ejecuta `docker compose down` del archivo de desarrollo y luego `docker comp
 - `backend-init` migra con el código que quedó dentro de la imagen.
 - `restart: unless-stopped` en Postgres, el backend y nginx.
 - El único puerto publicado es nginx, atado a `127.0.0.1` (`HTTP_PORT`, por defecto `8080`). El backend y Postgres se quedan en la red interna.
-- nginx sirve `frontend/dist` y reenvía `/api` a `http://backend:8000`. La UI y la API siguen en el mismo origen.
-- Las fotos viven en el volumen `holocron-backend-storage`.
+- nginx sirve `frontend/dist`, reenvía `/api` a `http://backend:8000` y publica solo `storage/public` en `/storage`. `storage/private` se queda en el volumen del backend.
+- Las fotos viven en el volumen `holocron-backend-storage`, bajo `public/`.
 
 ```bash
 curl -fsS http://127.0.0.1:8080/api/v1/health/ready

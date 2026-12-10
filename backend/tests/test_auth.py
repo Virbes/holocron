@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.auth.mail import Outgoing
-from app.modules.auth.models import AuthToken, User
+from app.modules.auth.models import AuthToken, User, UserType, checked_user_type
 
 REGISTER = {
     "username": "ada",
@@ -44,7 +44,9 @@ def _verify(client: TestClient, outbox: list[Outgoing]) -> None:
 
 
 def test_register_and_reject_duplicates(client: TestClient, outbox: list[Outgoing]) -> None:
-    _register(client)
+    response = client.post("/api/v1/auth/register", json=REGISTER)
+    assert response.status_code == 201, response.text
+    assert response.json()["user_type"] == UserType.PARTICIPANT
     assert "Confirma tu correo" in outbox[-1].subject
     assert "ada@example.com" == outbox[-1].to
 
@@ -53,6 +55,14 @@ def test_register_and_reject_duplicates(client: TestClient, outbox: list[Outgoin
     detail = again.json()["detail"]
     assert detail["email"]
     assert detail["username"]
+
+
+def test_user_type_rejects_values_outside_the_known_set() -> None:
+    assert checked_user_type(UserType.SUPERADMIN) is UserType.SUPERADMIN
+    assert checked_user_type(UserType.ORGANIZER) is UserType.ORGANIZER
+    assert checked_user_type(UserType.PARTICIPANT) is UserType.PARTICIPANT
+    with pytest.raises(ValueError):
+        checked_user_type("admin")
 
 
 def test_register_requires_matching_password_and_terms(client: TestClient) -> None:
@@ -238,4 +248,4 @@ def test_photo_url_appends_the_public_path(
     assert login.status_code == 200
     body = login.json()["user"]
     assert body["photo"] == "users/ada.png"
-    assert body["photo_url"] == "/api/v1/auth/media/users/ada.png"
+    assert body["photo_url"] == "/storage/users/ada.png"

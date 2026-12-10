@@ -1,10 +1,26 @@
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
-from app.modules.auth.storage import public_storage_url
+from app.core.storage import public_storage_url
+
+
+class UserType(StrEnum):
+    """Tipo de persona. La columna es texto; el código solo escribe estos valores."""
+
+    SUPERADMIN = "superadmin"
+    ORGANIZER = "organizer"
+    PARTICIPANT = "participant"
+
+
+def checked_user_type(value: str) -> UserType:
+    try:
+        return UserType(value)
+    except ValueError as exc:
+        raise ValueError("tipo de persona desconocido") from exc
 
 
 class User(Base):
@@ -17,7 +33,13 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     gender: Mapped[str] = mapped_column(String(16))
-    # Ruta relativa en el storage del módulo, por ejemplo "users/12-abc.jpg".
+    # Tipo de persona. No es un rol ni un permiso.
+    user_type: Mapped[str] = mapped_column(
+        String(255),
+        default=UserType.PARTICIPANT,
+        server_default=UserType.PARTICIPANT,
+    )
+    # Ruta dentro de storage/public, por ejemplo "users/12-abc.jpg".
     photo: Mapped[str | None] = mapped_column(String(255))
     phone: Mapped[str | None] = mapped_column(String(32))
     address: Mapped[str | None] = mapped_column(String(255))

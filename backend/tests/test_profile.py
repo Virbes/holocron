@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.modules.auth import storage
+from app.core import storage
+from app.core.storage import PublicFiles, private_dir
 from app.modules.auth.mail import Outgoing
 from tests.test_auth import _register, _verify
 
@@ -65,11 +66,12 @@ def test_profile_saves_photo_and_serves_it(
     assert body["country"] == "Reino Unido"
     assert body["photo"].startswith("users/")
     assert body["photo"].endswith(".png")
-    assert body["photo_url"] == f"/api/v1/auth/media/{body['photo']}"
-    stored = tmp_path / body["photo"]
+    assert body["photo_url"] == f"/storage/{body['photo']}"
+    stored = tmp_path / "public" / body["photo"]
     assert stored.read_bytes() == TINY_PNG
+    assert not (tmp_path / body["photo"]).exists()
 
-    image = client.get(f"/api/v1/auth/media/{body['photo']}")
+    image = client.get(f"/storage/{body['photo']}")
     assert image.status_code == 200
     assert image.content == TINY_PNG
     assert image.headers["content-type"].startswith("image/png")
@@ -103,8 +105,22 @@ def test_profile_rejects_a_file_that_is_not_an_image(
     assert "imagen" in response.json()["detail"]["photo"]
 
 
-def test_media_hides_paths_outside_storage(client: TestClient) -> None:
-    missing = client.get("/api/v1/auth/media/users/no-esta.png")
-    assert missing.status_code == 404
-    escaped = client.get("/api/v1/auth/media/../app/config.py")
+def test_private_files_are_not_mounted(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(storage, "storage_root", lambda: tmp_path)
+    secret = private_dir() / "secret.txt"
+    secret.write_text("oculto", encoding="utf-8")
+
+    located, stat_result = PublicFiles().lookup_path("../private/secret.txt")
+    assert stat_result is None
+    assert located == ""
+
+    escaped = client.get("/storage/../private/secret.txt")
     assert escaped.status_code == 404
+    assert b"oculto" not in escaped.content
+    missing = client.get("/storage/private/secret.txt")
+    assert missing.status_code == 404
+    assert secret.is_file()

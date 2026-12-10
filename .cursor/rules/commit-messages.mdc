@@ -1,0 +1,32 @@
+---
+description: Commit message text when the user asks for a commit message
+alwaysApply: true
+---
+
+# Commit message text
+
+When the user asks for a commit message, read the uncommitted diff and write the text. Do not create the commit unless they also ask to commit.
+
+## Prefix
+
+- `feat:` new behavior
+- `fix:` a defect
+- `refactor:` same behavior, different structure
+- `test:` tests only
+- `docs:` documentation only
+- `chore:` tooling, config, or maintenance
+- `etc: ` suggest one if it doesn't appear on this list; do not literally use "etc."
+
+If the diff mixes a feature with its tests, use `feat:`.
+
+## Shape
+
+Spanish. One subject line, then a blank line, then one or two sentences on why.
+
+```
+feat: compañía activa, conexiones y foto de perfil
+
+El papel de datos sale de la membresía de la compañía activa. Las conexiones se administran en la página de la compañía, y la foto de perfil se guarda para el menú de usuario.
+```
+
+Leave out secrets, local uploads, and generated binaries. Say so when those files are staged.
